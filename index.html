@@ -90,7 +90,7 @@
   .result-icon { font-size: 60px; }
   .result-text { font-size: 34px; font-weight: 800; letter-spacing: 4px; }
   .rule-box {
-    max-width: 460px;
+    max-width: min(460px, 100%);
     background: var(--panel);
     border: 1px solid #333a50;
     border-radius: 14px;
@@ -198,6 +198,7 @@
   /* 手牌 */
   #hand-area {
     margin-top: 12px;
+    overflow-x: auto;
   }
   #hand {
     display: flex;
@@ -289,6 +290,15 @@
     .enemy-emoji { font-size: 56px; }
     .hp-bar { width: 200px; }
     .title-big { font-size: 34px; }
+  }
+
+  /* 窄屏兜底：卡片再缩一档，避免手牌把页面撑宽 */
+  @media (max-width: 480px) {
+    #hand .card { width: 84px; height: 126px; }
+    #hand .card-name { font-size: 12px; }
+    #hand .card-desc { font-size: 10px; }
+    #battle { padding: 10px 10px 8px; }
+    .rule-box { padding: 14px 14px; font-size: 12px; line-height: 1.9; }
   }
 </style>
 </head>
