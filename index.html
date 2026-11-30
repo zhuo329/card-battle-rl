@@ -67,6 +67,18 @@
     text-shadow: 0 4px 30px rgba(240,180,41,.25);
   }
   .subtitle { color: var(--muted); font-size: 14px; text-align: center; line-height: 1.8; }
+  .diff-row { display: flex; gap: 8px; }
+  .diff-btn {
+    cursor: pointer; border: 1px solid #454e68; background: #262c3d;
+    color: var(--muted); border-radius: 999px; padding: 7px 20px;
+    font-size: 14px; font-family: inherit; transition: all .15s;
+  }
+  .diff-btn:hover { border-color: var(--accent); color: var(--text); }
+  .diff-btn.active {
+    background: linear-gradient(180deg, #ffe08a, var(--accent));
+    border-color: var(--accent); color: #231a02; font-weight: 700;
+  }
+  .diff-hint { color: var(--muted); font-size: 12px; text-align: center; max-width: 420px; line-height: 1.7; }
   .btn {
     cursor: pointer;
     border: none;
@@ -317,6 +329,12 @@
       ④ 观察敌人头顶的 <b>意图</b>，合理规划攻防；<br>
       ⑤ 击败敌人后 <b>三选一</b>奖励卡，构筑你的卡组，挑战魔王。
     </div>
+    <div class="diff-row">
+      <button class="diff-btn" data-diff="easy" onclick="pickDiff('easy')">简单</button>
+      <button class="diff-btn" data-diff="medium" onclick="pickDiff('medium')">中等</button>
+      <button class="diff-btn active" data-diff="hard" onclick="pickDiff('hard')">困难</button>
+    </div>
+    <div class="diff-hint">困难档：只攻不防基本过不去——这是当初跑上千局测出来的问题，所以补了这三档。</div>
     <button class="btn" onclick="startRun()">开始冒险</button>
   </div>
 
@@ -433,6 +451,33 @@ const ENEMIES = [
     ] },
 ];
 
+/* ===================== 难度档位 ===================== */
+/* 系数来自强化学习实验：原版数值下「有攻击就出」的通关率过高，
+   加血量/伤害系数后才出现可训练的决策空间 */
+const DIFFS = {
+  easy:   { label: '简单', hpMul: 1.0, dmgMul: 1.0 },
+  medium: { label: '中等', hpMul: 1.7, dmgMul: 1.0 },
+  hard:   { label: '困难', hpMul: 2.0, dmgMul: 1.2 },
+};
+let selectedDiff = 'hard';
+
+function curDiff() {
+  return DIFFS[(state && state.diff) || selectedDiff];
+}
+function scaledAtk(intent) {
+  return Math.round(intent.value * curDiff().dmgMul);
+}
+function intentLabel(intent) {
+  if (intent.type !== 'attack') return intent.label;
+  return intent.label.replace(String(intent.value), String(scaledAtk(intent)));
+}
+function pickDiff(key) {
+  selectedDiff = key;
+  document.querySelectorAll('.diff-btn').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.diff === key);
+  });
+}
+
 /* ===================== 游戏状态 ===================== */
 let state = null;
 
@@ -443,6 +488,7 @@ function makeCard(id) {
 function startRun() {
   state = {
     screen: 'battle',
+    diff: selectedDiff,
     player: { hp: 60, maxHp: 60, block: 0, strength: 0, energy: 3, maxEnergy: 3 },
     deck: START_DECK.map(makeCard),
     drawPile: [], hand: [], discardPile: [],
@@ -460,9 +506,10 @@ function startRun() {
 
 function startBattle() {
   const def = ENEMIES[state.enemyIndex];
+  const hpScaled = Math.round(def.hp * DIFFS[state.diff].hpMul);
   state.enemy = {
     def,
-    hp: def.hp, maxHp: def.hp,
+    hp: hpScaled, maxHp: hpScaled,
     block: 0, strength: 0,
   };
   state.enemyIntentIdx = 0;
@@ -475,7 +522,7 @@ function startBattle() {
   state.player.strength = 0;
   state.screen = 'battle';
   showScreen('battle');
-  document.getElementById('stage-label').textContent = `第 ${state.enemyIndex + 1} / ${ENEMIES.length} 关`;
+  document.getElementById('stage-label').textContent = `第 ${state.enemyIndex + 1} / ${ENEMIES.length} 关 · ${DIFFS[state.diff].label}`;
   beginPlayerTurn();
 }
 
@@ -561,7 +608,7 @@ function enemyTurn() {
   state.enemy.block = 0;                 // 敌人上一回合的格挡过期
   const intent = state.nextIntent;
   if (intent.type === 'attack') {
-    const dmg = intent.value + state.enemy.strength;
+    const dmg = scaledAtk(intent) + state.enemy.strength;
     let remaining = dmg;
     if (state.player.block > 0) {
       const absorbed = Math.min(state.player.block, remaining);
@@ -691,7 +738,7 @@ function render() {
   const intentEl = document.getElementById('enemy-intent');
   if (intent) {
     const icon = intent.type === 'attack' ? '⚠' : (intent.type === 'block' ? '🛡' : '💪');
-    intentEl.textContent = `${icon} ${intent.label}`;
+    intentEl.textContent = `${icon} ${intentLabel(intent)}`;
     intentEl.className = 'intent ' + intent.type;
   }
   // 若敌人有格挡则显示
