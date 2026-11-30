@@ -54,6 +54,8 @@
     z-index: 20;
   }
   .screen.hidden { display: none; }
+  /* 战斗层不是 .screen，需要单独隐藏，否则标题界面下会透出敌人和卡牌 */
+  #battle.hidden { display: none; }
   .title-big {
     font-size: 46px;
     font-weight: 800;
