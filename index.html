@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡牌对决 · 策略卡牌对战</title>
+<style>
+  :root {
+    --bg: #14161f;
+    --panel: #1e2230;
+    --card-bg: #2a3040;
+    --accent: #f0b429;
+    --hp: #e5484d;
+    --block: #5aa9e6;
+    --energy: #ffd166;
+    --text: #e8eaf0;
+    --muted: #9aa3b5;
+    --green: #4ec97c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #2a3350 0%, var(--bg) 60%);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #app {
+    width: 100%;
+    max-width: 880px;
+    height: 100vh;
+    max-height: 700px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ---------- 通用界面层 ---------- */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    z-index: 20;
+  }
+  .screen.hidden { display: none; }
+  .title-big {
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    background: linear-gradient(180deg, #ffe9a3, var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 4px 30px rgba(240,180,41,.25);
+  }
+  .subtitle { color: var(--muted); font-size: 14px; text-align: center; line-height: 1.8; }
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 12px;
+    padding: 13px 34px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #231a02;
+    background: linear-gradient(180deg, #ffe08a, var(--accent));
+    box-shadow: 0 6px 0 #b8860b, 0 10px 24px rgba(0,0,0,.4);
+    transition: transform .08s ease, box-shadow .08s ease, filter .15s;
+  }
+  .btn:hover { filter: brightness(1.05); }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8860b, 0 4px 10px rgba(0,0,0,.4); }
+  .btn.secondary {
+    background: linear-gradient(180deg, #39415a, #2b3147);
+    color: var(--text);
+    box-shadow: 0 6px 0 #171b28, 0 10px 20px rgba(0,0,0,.35);
+  }
+  .result-icon { font-size: 60px; }
+  .result-text { font-size: 34px; font-weight: 800; letter-spacing: 4px; }
+  .rule-box {
+    max-width: 460px;
+    background: var(--panel);
+    border: 1px solid #333a50;
+    border-radius: 14px;
+    padding: 18px 22px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 2;
+    text-align: left;
+  }
+  .rule-box b { color: var(--text); }
+
+  /* ---------- 战斗界面 ---------- */
+  #battle { display: flex; flex-direction: column; height: 100%; padding: 16px 18px 14px; }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .top-bar .stage { font-weight: 700; color: var(--text); font-size: 14px; }
+
+  /* 敌人区 */
+  #enemy-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    position: relative;
+  }
+  .enemy-card {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .enemy-emoji {
+    font-size: 74px;
+    line-height: 1;
+    transition: transform .15s;
+  }
+  .enemy-emoji.hit { animation: shake .35s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  .enemy-name { font-weight: 700; font-size: 16px; }
+  .hp-bar {
+    width: 260px; height: 18px;
+    background: #2c2530;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1px solid #000;
+    position: relative;
+  }
+  .hp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #e5484d, #ff7a7f);
+    border-radius: 9px;
+    transition: width .3s ease;
+  }
+  .hp-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #fff;
+    text-shadow: 0 1px 2px #000;
+  }
+  .intent {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 700;
+    background: #2c2530; border: 1px solid #000;
+    padding: 6px 14px; border-radius: 20px;
+    color: #ffb3b6;
+  }
+  .intent.block { color: #a8d4ff; }
+  .intent.buff { color: #ffe08a; }
+
+  /* 分隔线 */
+  .divider { height: 1px; background: linear-gradient(90deg, transparent, #3a4157, transparent); margin: 10px 0; }
+
+  /* 玩家状态 */
+  #player-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 22px;
+    font-size: 14px;
+    font-weight: 700;
+    position: relative;
+  }
+  .stat { display: flex; align-items: center; gap: 6px; }
+  .stat .val { font-size: 18px; }
+  .stat.hp .val { color: var(--hp); }
+  .stat.block .val { color: var(--block); }
+  .stat.energy .val { color: var(--energy); }
+  .stat.power .val { color: #ff9d5c; }
+
+  /* 手牌 */
+  #hand-area {
+    margin-top: 12px;
+  }
+  #hand {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    min-height: 150px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .card {
+    width: 118px;
+    height: 158px;
+    background: linear-gradient(180deg, #333b52, var(--card-bg));
+    border: 2px solid #454e68;
+    border-radius: 12px;
+    padding: 10px 10px 8px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform .12s ease, border-color .12s, box-shadow .12s;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .card:hover { transform: translateY(-10px); border-color: var(--accent); box-shadow: 0 10px 22px rgba(0,0,0,.45); }
+  .card.playable { border-color: #6b7694; }
+  .card.unplayable { opacity: .55; cursor: not-allowed; }
+  .card.unplayable:hover { transform: none; border-color: #454e68; box-shadow: none; }
+  .card-cost {
+    position: absolute; top: -12px; left: -8px;
+    width: 30px; height: 30px;
+    background: var(--energy); color: #231a02;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px;
+    border: 2px solid #000;
+  }
+  .card-name { font-weight: 800; font-size: 15px; margin-top: 6px; }
+  .card-type { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+  .card-desc { font-size: 11px; color: #c7cddb; line-height: 1.5; flex: 1; }
+  .card-type.attack { color: #ff9d8a; }
+  .card-type.skill { color: #8ac6ff; }
+  .card-type.power { color: #ffd166; }
+
+  .empty-hand {
+    color: var(--muted);
+    font-size: 14px;
+    align-self: center;
+    padding: 40px 0;
+  }
+
+  /* 底部操作 */
+  #actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .pile-info { font-size: 12px; color: var(--muted); display: flex; gap: 16px; }
+  .pile-info span { display: flex; align-items: center; gap: 4px; }
+
+  /* 伤害飘字 */
+  .float-dmg {
+    position: absolute;
+    font-size: 26px;
+    font-weight: 800;
+    color: #ff6b6b;
+    pointer-events: none;
+    animation: floatUp .9s ease forwards;
+    z-index: 5;
+  }
+  .float-dmg.block { color: var(--block); }
+  .float-dmg.power { color: #ffd166; }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translateY(0) scale(.7); }
+    20% { opacity: 1; transform: translateY(-6px) scale(1.1); }
+    100% { opacity: 0; transform: translateY(-46px) scale(1); }
+  }
+
+  /* 奖励界面卡牌选择 */
+  #reward-cards { display: flex; gap: 16px; }
+  #reward-cards .card { cursor: pointer; width: 132px; height: 176px; }
+  #reward-cards .card:hover { transform: translateY(-8px); }
+
+  @media (max-width: 620px) {
+    .card { width: 92px; height: 140px; }
+    .card-name { font-size: 13px; }
+    .enemy-emoji { font-size: 56px; }
+    .hp-bar { width: 200px; }
+    .title-big { font-size: 34px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 标题界面 -->
+  <div class="screen" id="screen-title">
+    <div class="title-big">卡牌对决</div>
+    <div class="subtitle">策略卡牌对战 · 回合制 · 卡组构筑</div>
+    <div class="rule-box">
+      <b>核心规则</b><br>
+      ① 每回合 <b>3 点能量</b>，出牌消耗能量；<br>
+      ② <b>攻击</b>对敌人造成伤害，<b>防御</b>获得格挡抵挡伤害；<br>
+      ③ <b>力量</b>使你的攻击额外增伤，持续整场战斗；<br>
+      ④ 观察敌人头顶的 <b>意图</b>，合理规划攻防；<br>
+      ⑤ 击败敌人后 <b>三选一</b>奖励卡，构筑你的卡组，挑战魔王。
+    </div>
+    <button class="btn" onclick="startRun()">开始冒险</button>
+  </div>
+
+  <!-- 战斗界面 -->
+  <div id="battle" class="hidden">
+    <div class="top-bar">
+      <div class="stage" id="stage-label">第 1 关</div>
+      <div class="pile-info">
+        <span>抽牌堆 <b id="draw-count">0</b></span>
+        <span>弃牌堆 <b id="discard-count">0</b></span>
+      </div>
+    </div>
+
+    <div id="enemy-area">
+      <div class="enemy-card">
+        <div class="enemy-emoji" id="enemy-emoji">👹</div>
+        <div class="enemy-name" id="enemy-name">暗影魔王</div>
+        <div class="hp-bar"><div class="hp-fill" id="enemy-hp-fill" style="width:100%"></div><div class="hp-text" id="enemy-hp-text">65/65</div></div>
+        <div class="intent" id="enemy-intent">⚠ 暗影箭 · 7 伤害</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div id="player-status">
+      <div class="stat hp">❤ <span class="val" id="player-hp">60/60</span></div>
+      <div class="stat block">🛡 <span class="val" id="player-block">0</span></div>
+      <div class="stat power">⚔ <span class="val" id="player-strength">0</span></div>
+      <div class="stat energy">⚡ <span class="val" id="player-energy">3</span></div>
+    </div>
+
+    <div id="hand-area">
+      <div id="hand"></div>
+    </div>
+
+    <div id="actions">
+      <div class="pile-info" id="deck-info"></div>
+      <button class="btn secondary" id="btn-endturn" onclick="endTurn()">结束回合</button>
+    </div>
+  </div>
+
+  <!-- 奖励界面 -->
+  <div class="screen hidden" id="screen-reward">
+    <div class="result-text" style="color:var(--green)">战斗胜利！</div>
+    <div class="subtitle">选择一张卡牌加入你的卡组</div>
+    <div id="reward-cards"></div>
+  </div>
+
+  <!-- 胜利界面 -->
+  <div class="screen hidden" id="screen-victory">
+    <div class="result-icon">🏆</div>
+    <div class="result-text" style="color:var(--green)">通关成功！</div>
+    <div class="subtitle" id="victory-summary"></div>
+    <button class="btn" onclick="startRun()">再来一局</button>
+    <button class="btn secondary" onclick="backToTitle()">返回主菜单</button>
+  </div>
+
+  <!-- 失败界面 -->
+  <div class="screen hidden" id="screen-defeat">
+    <div class="result-icon">💀</div>
+    <div class="result-text" style="color:var(--hp)">冒险失败</div>
+    <div class="subtitle" id="defeat-summary"></div>
+    <button class="btn" onclick="startRun()">重新挑战</button>
+    <button class="btn secondary" onclick="backToTitle()">返回主菜单</button>
+  </div>
+
+</div>
+
+<script>
+/* ===================== 卡牌数据 ===================== */
+const CARD_DEFS = {
+  strike:    { name:'挥砍',   type:'attack', cost:1, dmg:6,  desc:'造成 6 点伤害' },
+  heavy:     { name:'重击',   type:'attack', cost:2, dmg:14, desc:'造成 14 点伤害' },
+  defend:    { name:'防御',   type:'skill',  cost:1, block:5, desc:'获得 5 点格挡' },
+  fortress:  { name:'铁壁',   type:'skill',  cost:2, block:11, desc:'获得 11 点格挡' },
+  strengthen:{ name:'强化',   type:'power',  cost:1, str:2,  desc:'力量 +2（本场战斗）' },
+  pierce:    { name:'破甲',   type:'attack', cost:1, dmg:4, pierce:true, desc:'造成 4 点伤害（无视格挡）' },
+  combo:     { name:'连击',   type:'attack', cost:1, dmg:3, times:2, desc:'造成 3 点伤害 ×2' },
+  charge:    { name:'蓄力斩', type:'attack', cost:2, dmg:10, desc:'造成 10 点伤害' },
+};
+
+// 起始卡组（10 张）
+const START_DECK = ['strike','strike','strike','strike','heavy','heavy','defend','defend','defend','fortress'];
+
+// 奖励卡池（可三选一的卡）
+const REWARD_POOL = ['strike','heavy','defend','fortress','strengthen','pierce','combo','charge'];
+
+/* ===================== 敌人数据 ===================== */
+// intent: { type: 'attack'|'block'|'buff', value, label }
+const ENEMIES = [
+  { id:'slime', name:'史莱姆', emoji:'🟢', hp:24,
+    intents:[
+      { type:'attack', value:5,  label:'撞击 · 5 伤害', w:60 },
+      { type:'attack', value:9,  label:'猛撞 · 9 伤害', w:40 },
+    ] },
+  { id:'goblin', name:'哥布林', emoji:'👺', hp:32,
+    intents:[
+      { type:'attack', value:7,  label:'挥刀 · 7 伤害', w:50 },
+      { type:'block',  value:6,  label:'举盾 · 6 格挡', w:25 },
+      { type:'attack', value:11, label:'突刺 · 11 伤害', w:25 },
+    ] },
+  { id:'skeleton', name:'骷髅', emoji:'💀', hp:40,
+    intents:[
+      { type:'attack', value:9,  label:'骨刃 · 9 伤害', w:45 },
+      { type:'buff',   value:4,  label:'蓄力 · 力量+4', w:25 },
+      { type:'block',  value:8,  label:'骨盾 · 8 格挡', w:30 },
+    ] },
+  // Boss：固定循环模式
+  { id:'boss', name:'暗影魔王', emoji:'👹', hp:65,
+    pattern:[
+      { type:'attack', value:7,  label:'暗影箭 · 7 伤害' },
+      { type:'block',  value:10, label:'暗影护盾 · 10 格挡' },
+      { type:'attack', value:15, label:'暗影爆发 · 15 伤害' },
+    ] },
+];
+
+/* ===================== 游戏状态 ===================== */
+let state = null;
+
+function makeCard(id) {
+  return Object.assign({ id }, CARD_DEFS[id]);
+}
+
+function startRun() {
+  state = {
+    screen: 'battle',
+    player: { hp: 60, maxHp: 60, block: 0, strength: 0, energy: 3, maxEnergy: 3 },
+    deck: START_DECK.map(makeCard),
+    drawPile: [], hand: [], discardPile: [],
+    enemyIndex: 0,
+    enemy: null,
+    enemyIntentIdx: 0, // 用于 Boss 循环
+    nextIntent: null,
+    turn: 'player',
+    battlesWon: 0,
+  };
+  shuffle(state.deck);
+  showScreen('battle');
+  startBattle();
+}
+
+function startBattle() {
+  const def = ENEMIES[state.enemyIndex];
+  state.enemy = {
+    def,
+    hp: def.hp, maxHp: def.hp,
+    block: 0, strength: 0,
+  };
+  state.enemyIntentIdx = 0;
+  state.nextIntent = rollNextIntent();
+  state.drawPile = state.deck.slice();
+  shuffle(state.drawPile);
+  state.hand = [];
+  state.discardPile = [];
+  state.player.block = 0;
+  state.player.strength = 0;
+  state.screen = 'battle';
+  showScreen('battle');
+  document.getElementById('stage-label').textContent = `第 ${state.enemyIndex + 1} / ${ENEMIES.length} 关`;
+  beginPlayerTurn();
+}
+
+function beginPlayerTurn() {
+  state.turn = 'player';
+  state.player.block = 0;                 // 玩家上一回合的格挡过期
+  state.player.energy = state.player.maxEnergy;
+  drawCards(5);
+  render();
+}
+
+function drawCards(n) {
+  for (let i = 0; i < n; i++) {
+    if (state.drawPile.length === 0) {
+      // 弃牌堆洗回抽牌堆
+      if (state.discardPile.length === 0) break;
+      state.drawPile = state.discardPile.slice();
+      state.discardPile = [];
+      shuffle(state.drawPile);
+    }
+    state.hand.push(state.drawPile.pop());
+  }
+}
+
+/* ===================== 出牌 ===================== */
+function playCard(handIndex) {
+  if (state.turn !== 'player') return;
+  const card = state.hand[handIndex];
+  if (!card || card.cost > state.player.energy) return;
+
+  state.player.energy -= card.cost;
+  state.hand.splice(handIndex, 1);
+
+  // 执行卡牌效果
+  if (card.type === 'attack') {
+    let total = 0;
+    const times = card.times || 1;
+    for (let i = 0; i < times; i++) {
+      const dmg = card.dmg + state.player.strength;
+      total += dealDamageToEnemy(dmg, !!card.pierce);
+    }
+    showFloat('enemy-area', total, 'attack');
+  } else if (card.type === 'skill') {
+    state.player.block += card.block;
+    showFloat('player-status', card.block, 'block');
+  } else if (card.type === 'power') {
+    state.player.strength += card.str;
+    showFloat('player-status', '+' + card.str, 'power');
+  }
+
+  state.discardPile.push(card);
+  if (state.enemy.hp <= 0) {
+    onEnemyDefeated();
+    return;
+  }
+  render();
+}
+
+function dealDamageToEnemy(dmg, pierce) {
+  let remaining = dmg;
+  if (!pierce && state.enemy.block > 0) {
+    const absorbed = Math.min(state.enemy.block, remaining);
+    state.enemy.block -= absorbed;
+    remaining -= absorbed;
+  }
+  state.enemy.hp -= remaining;
+  return dmg;
+}
+
+/* ===================== 结束回合 / 敌人行动 ===================== */
+function endTurn() {
+  if (state.turn !== 'player') return;
+  // 弃掉手牌
+  state.discardPile = state.discardPile.concat(state.hand);
+  state.hand = [];
+  state.turn = 'enemy';
+  render();
+  setTimeout(enemyTurn, 500);
+}
+
+function enemyTurn() {
+  if (state.turn !== 'enemy') return;
+  state.enemy.block = 0;                 // 敌人上一回合的格挡过期
+  const intent = state.nextIntent;
+  if (intent.type === 'attack') {
+    const dmg = intent.value + state.enemy.strength;
+    let remaining = dmg;
+    if (state.player.block > 0) {
+      const absorbed = Math.min(state.player.block, remaining);
+      state.player.block -= absorbed;
+      remaining -= absorbed;
+    }
+    state.player.hp -= remaining;
+    showFloat('player-status', '-' + dmg, 'attack');
+    document.getElementById('enemy-emoji').classList.add('hit');
+    setTimeout(() => document.getElementById('enemy-emoji').classList.remove('hit'), 380);
+  } else if (intent.type === 'block') {
+    state.enemy.block += intent.value;
+    showFloat('enemy-area', intent.value, 'block');
+  } else if (intent.type === 'buff') {
+    state.enemy.strength += intent.value;
+    showFloat('enemy-area', '+' + intent.value, 'power');
+  }
+
+  // 生成下一回合意图
+  advanceIntent();
+  state.nextIntent = rollNextIntent();
+
+  if (state.player.hp <= 0) {
+    render();
+    setTimeout(onPlayerDefeated, 500);
+    return;
+  }
+  render();
+  setTimeout(beginPlayerTurn, 600);
+}
+
+function rollNextIntent() {
+  const def = state.enemy.def;
+  if (def.pattern) return def.pattern[state.enemyIntentIdx];
+  const total = def.intents.reduce((s, i) => s + i.w, 0);
+  let r = Math.random() * total;
+  for (const it of def.intents) {
+    r -= it.w;
+    if (r <= 0) return it;
+  }
+  return def.intents[def.intents.length - 1];
+}
+
+function advanceIntent() {
+  const def = state.enemy.def;
+  if (def.pattern) {
+    state.enemyIntentIdx = (state.enemyIntentIdx + 1) % def.pattern.length;
+  }
+}
+
+/* ===================== 战斗结算 ===================== */
+function onEnemyDefeated() {
+  state.battlesWon++;
+  state.player.hp = Math.min(state.player.maxHp, state.player.hp + 10);
+  if (state.enemyIndex >= ENEMIES.length - 1) {
+    showVictory();
+    return;
+  }
+  state.enemyIndex++;
+  showReward();
+}
+
+function showReward() {
+  state.screen = 'reward';
+  showScreen('reward');
+  // 从奖池抽 3 张不重复卡
+  const pool = REWARD_POOL.slice();
+  shuffle(pool);
+  const picks = pool.slice(0, 3);
+  const container = document.getElementById('reward-cards');
+  container.innerHTML = '';
+  picks.forEach((id) => {
+    const card = makeCard(id);
+    const el = cardEl(card, true);
+    el.onclick = () => takeReward(card);
+    container.appendChild(el);
+  });
+}
+
+function takeReward(card) {
+  state.deck.push(card);
+  startBattle();
+}
+
+function showVictory() {
+  state.screen = 'victory';
+  showScreen('victory');
+  document.getElementById('victory-summary').textContent =
+    `共经历 ${ENEMIES.length} 场战斗，卡组 ${state.deck.length} 张牌`;
+}
+
+function onPlayerDefeated() {
+  state.screen = 'defeat';
+  showScreen('defeat');
+  document.getElementById('defeat-summary').textContent =
+    `止步于第 ${state.enemyIndex + 1} 关（${state.enemy.def.name}），击败敌人 ${state.battlesWon} 次`;
+}
+
+function backToTitle() {
+  showScreen('title');
+}
+
+/* ===================== 渲染 ===================== */
+function showScreen(name) {
+  const map = {
+    title: 'screen-title', battle: 'battle',
+    reward: 'screen-reward', victory: 'screen-victory', defeat: 'screen-defeat',
+  };
+  ['screen-title','battle','screen-reward','screen-victory','screen-defeat'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById(map[name]).classList.remove('hidden');
+}
+
+function render() {
+  if (state.screen !== 'battle') return;
+  // 敌人
+  const e = state.enemy;
+  document.getElementById('enemy-emoji').textContent = e.def.emoji;
+  document.getElementById('enemy-name').textContent = e.def.name;
+  const ehpPct = Math.max(0, e.hp / e.maxHp * 100);
+  document.getElementById('enemy-hp-fill').style.width = ehpPct + '%';
+  document.getElementById('enemy-hp-text').textContent = `${Math.max(0, e.hp)}/${e.maxHp}`;
+
+  // 意图（始终显示敌人即将执行的动作）
+  const intent = state.nextIntent;
+  const intentEl = document.getElementById('enemy-intent');
+  if (intent) {
+    const icon = intent.type === 'attack' ? '⚠' : (intent.type === 'block' ? '🛡' : '💪');
+    intentEl.textContent = `${icon} ${intent.label}`;
+    intentEl.className = 'intent ' + intent.type;
+  }
+  // 若敌人有格挡则显示
+  if (state.enemy.block > 0) {
+    document.getElementById('enemy-hp-text').textContent += ` · 🛡${state.enemy.block}`;
+  }
+
+  // 玩家
+  document.getElementById('player-hp').textContent = `${state.player.hp}/${state.player.maxHp}`;
+  document.getElementById('player-block').textContent = state.player.block;
+  document.getElementById('player-strength').textContent = state.player.strength;
+  document.getElementById('player-energy').textContent = state.player.energy;
+
+  // 手牌
+  renderHand();
+
+  // 牌堆计数
+  document.getElementById('draw-count').textContent = state.drawPile.length;
+  document.getElementById('discard-count').textContent = state.discardPile.length;
+
+  // 结束回合按钮状态
+  document.getElementById('btn-endturn').disabled = (state.turn !== 'player');
+}
+
+function renderHand() {
+  const handEl = document.getElementById('hand');
+  handEl.innerHTML = '';
+  if (state.hand.length === 0) {
+    handEl.innerHTML = '<div class="empty-hand">手牌为空</div>';
+    return;
+  }
+  state.hand.forEach((card, i) => {
+    const playable = state.turn === 'player' && card.cost <= state.player.energy;
+    const el = cardEl(card, playable);
+    el.onclick = () => playCard(i);
+    handEl.appendChild(el);
+  });
+}
+
+function cardEl(card, playable) {
+  const el = document.createElement('div');
+  el.className = 'card ' + (playable ? 'playable' : 'unplayable');
+  const typeName = card.type === 'attack' ? '攻击' : (card.type === 'skill' ? '技能' : '能力');
+  el.innerHTML = `
+    <div class="card-cost">${card.cost}</div>
+    <div class="card-name">${card.name}</div>
+    <div class="card-type ${card.type}">${typeName}</div>
+    <div class="card-desc">${card.desc}</div>`;
+  return el;
+}
+
+/* ===================== 工具函数 ===================== */
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function showFloat(containerId, text, kind) {
+  const container = document.getElementById(containerId);
+  const el = document.createElement('div');
+  el.className = 'float-dmg ' + kind;
+  el.textContent = text;
+  el.style.left = (30 + Math.random() * 40) + '%';
+  el.style.top = '40%';
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+/* ===================== 初始化 ===================== */
+shuffle(REWARD_POOL);
+</script>
+</body>
+</html>
